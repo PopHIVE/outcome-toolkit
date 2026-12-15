@@ -23,6 +23,7 @@ import {
   loadLocalGeometry,
   loadLocalTree,
 } from "@/stores/ingestData";
+import { RATE_CARD } from "@/stores/RATE_CARD";
 import {
   API_GEOMETRIES,
   API_TREE_URL,
@@ -66,6 +67,9 @@ export function okOrThrow(res: Response): Response {
 function doIngestFetches() {
   const geoStore = useGeometryStore();
   const dataStore = useDataStore();
+
+  // No backend to serve /targets, so use the static notional rate card.
+  dataStore._targetPayouts = api2TargetPayout(RATE_CARD);
 
   loadLocalTree()
     .then((data) => {

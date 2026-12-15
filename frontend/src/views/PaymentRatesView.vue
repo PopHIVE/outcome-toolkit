@@ -3,14 +3,9 @@ import { useRouter } from "vue-router";
 import { useNavigationStore } from "@/stores/nav";
 import { OUTCOME_DATA } from "@/stores/OUTCOME_DATA";
 import PaymentRateTable from "@/components/common/PaymentRateTable.vue";
-import { computed } from "vue";
-import { useDataStore } from "@/stores/data";
-import { payoutFormatter, payoutPercentFormatter } from "@/util/formatters";
 
 const router = useRouter();
 const navStore = useNavigationStore();
-const dataStore = useDataStore();
-const payoutTarget = computed(() => dataStore.targetPayout(navStore.outcome().key, "18"));
 </script>
 
 <template>
@@ -70,7 +65,7 @@ const payoutTarget = computed(() => dataStore.targetPayout(navStore.outcome().ke
         </div>
       </nav>
       <div class="px-5">
-        <h2>Rate Card</h2>
+        <h2>Rate Card: {{ navStore.outcome().label }}</h2>
         <PaymentRateTable showCaption :outcomeKey="navStore.outcome().key" />
         <p>
           <strong>Percent (%) Improvement</strong> from baseline is determined by calculating the
@@ -84,11 +79,6 @@ const payoutTarget = computed(() => dataStore.targetPayout(navStore.outcome().ke
         <p>
           If a <strong>partial reduction</strong> is achieved, payout will be prorated according to
           the reduction achieved.
-          <template v-if="payoutTarget">
-            For example, if a {{ payoutPercentFormatter(payoutTarget.targetRate / 2) }} improvement
-            is achieved at the 18-month period, the payout would be
-            {{ payoutFormatter(payoutTarget.maximumPayout / 2) }}.
-          </template>
         </p>
       </div>
     </div>

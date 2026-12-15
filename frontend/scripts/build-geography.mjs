@@ -43,6 +43,12 @@ const STATE_ABBR = {
   "54": "WV", "55": "WI", "56": "WY", "60": "AS", "66": "GU", "69": "MP", "72": "PR", "78": "VI",
 };
 
+/** 2020 counties that us-atlas still draws as the county they were split from. */
+const MAP_COUNTY = {
+  "02063": "02261", // Chugach Census Area, AK (2019) -> Valdez-Cordova Census Area
+  "02066": "02261", // Copper River Census Area, AK (2019) -> Valdez-Cordova Census Area
+};
+
 async function cached(name, url) {
   const file = path.join(CACHE, name);
   if (!fs.existsSync(file)) {
@@ -171,19 +177,29 @@ async function main() {
     console.log(`Restored small ZCTA3s: ${lost.join(", ")}`);
   }
 
-  // ZCTA5 -> county relationship, aggregated to ZCTA3 (by land area of overlap)
+  // ZCTA5 -> county relationship, aggregated to ZCTA3 (by land area of overlap).
+  // The relationship file uses 2020 counties, but the county map (us-atlas) predates some changes.
+  // File each relationship county under the map county that covers it, and drop counties with no map
+  // shape. Otherwise they would appear in the area list as nameless, stateless areas ("Loading...").
   const z3County = {}; // zcta3 -> county -> land area
   const lines = zctaCountyTxt.trim().split(/\r?\n/);
   const hdr = lines[0].replace(/^﻿/, "").split("|");
   const iZ = hdr.indexOf("GEOID_ZCTA5_20");
   const iC = hdr.indexOf("GEOID_COUNTY_20");
   const iA = hdr.indexOf("AREALAND_PART");
+  const dropped = new Set();
   for (const line of lines.slice(1)) {
     const c = line.split("|");
     if (!c[iZ] || !c[iC]) continue;
+    const county = MAP_COUNTY[c[iC]] ?? c[iC];
+    if (!areas[`COUNTY ${county}`]) {
+      dropped.add(county);
+      continue;
+    }
     const z3 = c[iZ].slice(0, 3);
-    (z3County[z3] ??= {})[c[iC]] = (z3County[z3]?.[c[iC]] ?? 0) + +c[iA];
+    (z3County[z3] ??= {})[county] = (z3County[z3]?.[county] ?? 0) + +c[iA];
   }
+  if (dropped.size) console.log(`Counties with no map shape, left out of ZCTA3 links: ${[...dropped].join(", ")}`);
 
   zFeatures.forEach((f, i) => {
     const z3 = zIds[i];
@@ -214,6 +230,7 @@ async function main() {
   for (const st of sortedStates) tree[`STATE ${st}`] = {};
   for (const [mid, a] of Object.entries(areas)) {
     if (mid.startsWith("COUNTY")) {
+      if (!a.intersections.STATE[0]) throw new Error(`${mid} has no state; it would show as "Loading..."`);
       tree[a.intersections.STATE[0]] ??= {};
       tree[a.intersections.STATE[0]][mid] = `${a["census.name"]} (Pop: ${compact(a["census.total_population"])})`;
     } else if (mid.startsWith("ZCTA3")) {
