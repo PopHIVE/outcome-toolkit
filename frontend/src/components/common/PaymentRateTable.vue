@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { useDataStore } from "@/stores/data";
 import { type OutcomeKeyType } from "@/types";
-import { compactPercent, payoutFormatter, pln } from "@/util/formatters";
+import { payoutFormatter } from "@/util/formatters";
 import _ from "lodash";
 import { computed } from "vue";
-import { key2outcome } from "@/util/metricUtils";
 
 const props = defineProps<{
   outcomeKey: OutcomeKeyType;
@@ -13,6 +12,19 @@ const props = defineProps<{
 
 const dataStore = useDataStore();
 const payouts = computed(() => _.omit(dataStore.targetPayouts(props.outcomeKey), "baseline"));
+
+const millions = Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const percent = Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
+
+/** Rate card style: "$3.75M", "$7.5M", "$45M". */
+function payoutCell(n: number): string {
+  return n >= 1e6 ? `$${millions.format(n / 1e6)}M` : payoutFormatter(n, { precision: 2 });
+}
+
+/** Rate card style: "5%"; for cardio (stored in percentage points) "0.5 percentage point". */
+function targetCell(n: number): string {
+  return props.outcomeKey === "cardio" ? `${n.toFixed(1)} percentage point` : percent.format(n);
+}
 </script>
 
 <template>
@@ -33,14 +45,13 @@ const payouts = computed(() => _.omit(dataStore.targetPayouts(props.outcomeKey),
       <tr>
         <th class="row-header" scope="row">Maximum Payout for Period</th>
         <td v-for="{ period, maximumPayout } in payouts" :key="period">
-          {{ payoutFormatter(maximumPayout, { precision: 2 }) }}
+          {{ payoutCell(maximumPayout) }}
         </td>
       </tr>
       <tr>
         <th class="row-header" scope="row">Target Performance</th>
         <td v-for="{ period, targetRate } in payouts" :key="period">
-          <span v-if="outcomeKey === 'cardio'">{{ pln(targetRate, "percentage point") }}</span>
-          <span v-else>{{ compactPercent(targetRate) }}</span>
+          {{ targetCell(targetRate) }}
         </td>
       </tr>
     </tbody>

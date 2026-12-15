@@ -33,6 +33,14 @@ const numberOfSelectionsInState = computed(
     _.keys(areasOfRightGranularity.value).filter((mid) => selStore.midSelections.has(mid)).length
 );
 
+/** True when the state has areas and all of them are selected. A state with no areas
+ * (e.g. a territory with no ZCTA3s) is never "all selected", so it shows "Add All". */
+const allSelected = computed(
+  () =>
+    _.size(areasOfRightGranularity.value) > 0 &&
+    numberOfSelectionsInState.value === _.size(areasOfRightGranularity.value)
+);
+
 function selectAllInState(selected: boolean) {
   selStore.setSelections(Object.keys(areasOfRightGranularity.value), selected);
 }
@@ -47,10 +55,9 @@ function selectAllInState(selected: boolean) {
       </div>
       <button
         class="btn btn-sm btn-outline-primary text-nowrap"
-        @click="selectAllInState(numberOfSelectionsInState !== _.size(areasOfRightGranularity))">
-        {{
-          numberOfSelectionsInState === _.size(areasOfRightGranularity) ? "Remove All" : "Add All"
-        }}
+        :disabled="_.size(areasOfRightGranularity) === 0"
+        @click="selectAllInState(!allSelected)">
+        {{ allSelected ? "Remove All" : "Add All" }}
       </button>
     </summary>
 
